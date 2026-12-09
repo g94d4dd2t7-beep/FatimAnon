@@ -29,9 +29,11 @@ let conversationSubscription = null;
 
 let searching = false;
 let searchTimer = null;
+let matchCheckRunning = false;
 let displayedMessages = new Set();
 
 const status = document.getElementById("status");
+
 const startButton = document.querySelector(
   "button[onclick='startChat()']"
 );
@@ -82,6 +84,8 @@ async function startChat() {
   if (startButton) startButton.disabled = true;
 
   searching = true;
+  matchCheckRunning = false;
+
   showStatus("Connecting to FATIMANON...");
 
   try {
@@ -120,38 +124,126 @@ async function startChat() {
 }
 
 // ==========================================
+// CHECK IF USER ALREADY HAS AN ACTIVE MATCH
+// ==========================================
+
+async function findExistingConversation() {
+  if (!currentUser) return null;
+
+  const { data, error } = await supabaseClient
+    .from("conversations")
+    .select("id,user_one,user_two,status")
+    .eq("status", "active")
+    .or(
+      `user_one.eq.${currentUser.id},user_two.eq.${currentUser.id}`
+    )
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (!data) return null;
+
+  const otherUser =
+    data.user_one === currentUser.id
+      ? data.user_two
+      : data.user_one;
+
+  return {
+    conversation_id: data.id,
+    partner_id: otherUser
+  };
+}
+
+// ==========================================
+// OPEN A MATCH
+// ==========================================
+
+async function openMatchedConversation(match) {
+  if (!match || !match.conversation_id || !match.partner_id) {
+    return;
+  }
+
+  searching = false;
+  clearTimeout(searchTimer);
+
+  currentConversation = match.conversation_id;
+  partnerId = match.partner_id;
+
+  if (startButton) startButton.disabled = false;
+
+  showStatus("Match found!");
+
+  await showChat();
+}
+
+// ==========================================
 // RANDOM MATCHMAKING
 // ==========================================
 
 async function findMatch() {
-  if (!searching) return;
+  if (!searching || !currentUser || matchCheckRunning) return;
+
+  matchCheckRunning = true;
 
   try {
+    // FIRST: CHECK WHETHER SOMEONE ALREADY MATCHED THIS USER.
+
+    const existingMatch = await findExistingConversation();
+
+    if (existingMatch) {
+      matchCheckRunning = false;
+      await openMatchedConversation(existingMatch);
+      return;
+    }
+
+    // SECOND: TRY TO FIND A NEW MATCH.
+
     const { data, error } =
       await supabaseClient.rpc("find_fatimanon_match");
 
     if (error) throw error;
 
-    if (data && data.length > 0) {
-      searching = false;
+    // IF THE MATCHMAKING FUNCTION RETURNS A MATCH.
 
-      currentConversation = data[0].conversation_id;
-      partnerId = data[0].partner_id;
+    if (data && (Array.isArray(data) ? data.length > 0 : data.conversation_id)) {
+      const match = Array.isArray(data) ? data[0] : data;
 
-      if (startButton) startButton.disabled = false;
+      matchCheckRunning = false;
 
-      await showChat();
+      await openMatchedConversation({
+        conversation_id: match.conversation_id,
+        partner_id: match.partner_id
+      });
+
+      return;
+    }
+
+    // THIRD: CHECK AGAIN.
+    // THIS CATCHES A MATCH CREATED BY THE OTHER USER
+    // WHILE OUR MATCHMAKING FUNCTION WAS RUNNING.
+
+    const secondCheck = await findExistingConversation();
+
+    if (secondCheck) {
+      matchCheckRunning = false;
+      await openMatchedConversation(secondCheck);
       return;
     }
 
     showStatus("No match yet. Waiting for another person...");
 
+    matchCheckRunning = false;
+
     clearTimeout(searchTimer);
 
-    searchTimer = setTimeout(findMatch, 2500);
+    searchTimer = setTimeout(findMatch, 2000);
 
   } catch (error) {
+    matchCheckRunning = false;
     searching = false;
+
     clearTimeout(searchTimer);
 
     if (startButton) startButton.disabled = false;
