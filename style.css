@@ -1,0 +1,82 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3faf5;
+  color: #183b2b;
+}
+
+header {
+  background: #147a4b;
+  color: white;
+  text-align: center;
+  padding: 25px 15px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 2px;
+}
+
+header p {
+  margin-bottom: 0;
+}
+
+main {
+  background: white;
+  max-width: 480px;
+  margin: 30px auto;
+  padding: 25px;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px #00000010;
+}
+
+h2 {
+  color: #147a4b;
+}
+
+label {
+  display: block;
+  margin-top: 18px;
+  font-weight: bold;
+}
+
+input:not([type="checkbox"]),
+select {
+  width: 100%;
+  padding: 13px;
+  margin-top: 8px;
+  border: 1px solid #cbded1;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+input[type="checkbox"] {
+  margin-top: 18px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 22px;
+  background: #147a4b;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:active {
+  opacity: .8;
+}
+
+#status {
+  text-align: center;
+  color: #147a4b;
+}
