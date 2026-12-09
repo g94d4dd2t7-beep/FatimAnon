@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FATIMANON</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>FATIMANON</h1>
+    <p>Meet. Chat. Connect.</p>
+  </header>
+
+  <main>
+    <h2>Find your people.</h2>
+
+    <label>Nickname</label>
+    <input id="nickname" maxlength="12" placeholder="Choose a nickname">
+
+    <label>Campus</label>
+    <select id="campus">
+      <option>Main Chat — All Campuses</option>
+      <option>Valenzuela</option>
+      <option>Quezon City</option>
+      <option>Antipolo</option>
+      <option>Pampanga</option>
+      <option>Nueva Ecija</option>
+      <option>Laguna</option>
+    </select>
+
+    <label>Gender</label>
+    <select id="gender">
+      <option>Female</option>
+      <option>Male</option>
+    </select>
+
+    <label>Chat preference</label>
+    <select id="preference">
+      <option>#FRIENDS</option>
+      <option>#WLW</option>
+      <option>#MLM</option>
+      <option>#WLM</option>
+    </select>
+
+    <label>
+      <input type="checkbox" id="adult">
+      I confirm that I am 18 or older.
+    </label>
+
+    <button onclick="startChat()">START CHATTING</button>
+    <p id="status"></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>
