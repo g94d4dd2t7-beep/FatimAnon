@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://qdpftsanpgcelzmgmjad.supabase.co";
-const SUPABASE_KEY = "sb_publishable_oCceHbfXjMc1kGKsdRAOoA_l4hM-q2o";
+const SUPABASE_KEY = "PASTE_YOUR_EXISTING_PUBLISHABLE_KEY_HERE";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
@@ -14,15 +14,24 @@ const supabaseClient = window.supabase.createClient(
 
 let currentUser = null;
 let currentConversation = null;
+let partnerId = null;
 let chatSubscription = null;
 let searching = false;
 let searchTimer = null;
+let displayedMessages = new Set();
 
 const status = document.getElementById("status");
-const startButton = document.querySelector("button[onclick='startChat()']");
+const startButton = document.querySelector(
+  "button[onclick='startChat()']"
+);
 
 function showStatus(message) {
-  status.textContent = message;
+  if (status) status.textContent = message;
+}
+
+function showChatError(message) {
+  const errorBox = document.getElementById("chatError");
+  if (errorBox) errorBox.textContent = message;
 }
 
 async function startChat() {
@@ -69,8 +78,7 @@ async function startChat() {
     return showStatus("Profile error: " + profileError.message);
   }
 
-  showStatus("Looking for someone with compatible preferences...");
-
+  showStatus("Looking for someone...");
   await findMatch();
 }
 
@@ -89,9 +97,13 @@ async function findMatch() {
 
   if (data && data.length > 0) {
     searching = false;
+
     currentConversation = data[0].conversation_id;
+    partnerId = data[0].partner_id;
+
     if (startButton) startButton.disabled = false;
-    showChat();
+
+    await showChat();
     return;
   }
 
@@ -100,11 +112,15 @@ async function findMatch() {
 }
 
 function addMessage(message, mine) {
+  if (displayedMessages.has(message.id)) return;
+  displayedMessages.add(message.id);
+
   const area = document.getElementById("chatMessages");
   if (!area) return;
 
   const bubble = document.createElement("div");
   bubble.textContent = message.content;
+
   bubble.style.cssText = `
     padding: 11px 14px;
     margin: 8px 0;
@@ -119,11 +135,20 @@ function addMessage(message, mine) {
   area.scrollTop = area.scrollHeight;
 }
 
-
 async function showChat() {
-  showStatus("You've been matched!");
+  displayedMessages.clear();
 
-  document.getElementById("chatScreen")?.remove();
+  if (chatSubscription) {
+    await supabaseClient.removeChannel(chatSubscription);
+    chatSubscription = null;
+  }
+
+  const { data: partner, error: partnerError } =
+    await supabaseClient
+      .from("profiles")
+      .select("nickname")
+      .eq("id", partnerId)
+      .single();
 
   const screen = document.createElement("div");
   screen.id = "chatScreen";
@@ -133,20 +158,21 @@ async function showChat() {
       <div class="chat-profile">
         <div class="chat-avatar">👤</div>
         <div>
-          <div class="chat-name">FATIMANON USER</div>
+          <div class="chat-name" id="partnerNickname">
+            Anonymous
+          </div>
           <div class="chat-online">● ONLINE</div>
         </div>
       </div>
 
       <div class="chat-actions">
-        <button id="nextButton" title="Next">↗</button>
-        <button id="endButton" title="End">✕</button>
+        <button id="nextButton">↗</button>
+        <button id="endButton">✕</button>
       </div>
     </header>
 
     <div class="chat-notice">
-      <span>🔒</span>
-      You are now connected anonymously.
+      🔒 You are now connected anonymously.
     </div>
 
     <main class="chat-conversation" id="chatMessages">
@@ -157,9 +183,8 @@ async function showChat() {
     </main>
 
     <div class="chat-bottom">
-      <div class="chat-suggestions">
-        <span>🎲 Icebreaker</span>
-        <span>What's something you love?</span>
+      <div id="chatError"
+           style="color:#c0392b;font-size:13px;padding:4px;">
       </div>
 
       <div class="chat-input-area">
@@ -179,6 +204,15 @@ async function showChat() {
 
   document.body.appendChild(screen);
 
+  const nicknameElement =
+    document.getElementById("partnerNickname");
+
+  if (!partnerError && partner?.nickname) {
+    nicknameElement.textContent = partner.nickname;
+  } else {
+    nicknameElement.textContent = "Anonymous";
+  }
+
   document.getElementById("sendButton").onclick = sendMessage;
 
   document.getElementById("messageInput").onkeydown = event => {
@@ -187,10 +221,6 @@ async function showChat() {
 
   document.getElementById("nextButton").onclick = nextChat;
   document.getElementById("endButton").onclick = endChat;
-
-  if (chatSubscription) {
-    await supabaseClient.removeChannel(chatSubscription);
-  }
 
   chatSubscription = supabaseClient
     .channel("chat-" + currentConversation)
@@ -218,11 +248,93 @@ async function showChat() {
     .order("created_at");
 
   if (error) {
-    showStatus("Could not load messages: " + error.message);
+    showChatError("Could not load messages: " + error.message);
     return;
   }
 
   data.forEach(message => {
-    addMessage(message, message.sender_id === currentUser.id);
+    addMessage(
+      message,
+      message.sender_id === currentUser.id
+    );
   });
 }
+
+async function sendMessage() {
+  const input = document.getElementById("messageInput");
+  const button = document.getElementById("sendButton");
+
+  if (!input || !button) return;
+
+  const content = input.value.trim();
+
+  if (!content || !currentConversation || !currentUser) return;
+
+  button.disabled = true;
+  showChatError("");
+
+  const { error } = await supabaseClient
+    .from("messages")
+    .insert({
+      conversation_id: currentConversation,
+      sender_id: currentUser.id,
+      content: content
+    });
+
+  button.disabled = false;
+
+  if (error) {
+    showChatError("Message failed: " + error.message);
+    return;
+  }
+
+  input.value = "";
+  input.focus();
+}
+
+async function leaveCurrentChat() {
+  if (chatSubscription) {
+    await supabaseClient.removeChannel(chatSubscription);
+    chatSubscription = null;
+  }
+
+  if (currentUser) {
+    await supabaseClient
+      .from("match_queue")
+      .delete()
+      .eq("user_id", currentUser.id);
+  }
+
+  currentConversation = null;
+  partnerId = null;
+  displayedMessages.clear();
+
+  document.getElementById("chatScreen")?.remove();
+}
+
+async function nextChat() {
+  if (searching) return;
+
+  clearTimeout(searchTimer);
+  await leaveCurrentChat();
+
+  searching = true;
+  showStatus("Finding your next match...");
+
+  await findMatch();
+}
+
+async function endChat() {
+  searching = false;
+  clearTimeout(searchTimer);
+
+  await leaveCurrentChat();
+
+  if (startButton) startButton.disabled = false;
+
+  showStatus("Chat ended. You can start again whenever you're ready.");
+}
+
+window.addEventListener("pagehide", () => {
+  clearTimeout(searchTimer);
+});
