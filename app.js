@@ -1,4 +1,12 @@
-function startChat() {
+const SUPABASE_URL = "https://qdpftsanpgcelzmgmjad.supabase.co";
+const SUPABASE_KEY = "sb_publishable_oCceHbfXjMc1kGKsdRAOoA_l4hM-q2o";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+async function startChat() {
   const nickname = document.getElementById("nickname").value.trim();
   const campus = document.getElementById("campus").value;
   const gender = document.getElementById("gender").value;
@@ -16,20 +24,33 @@ function startChat() {
     return;
   }
 
-  status.textContent = "Profile saved!";
+  status.textContent = "Connecting...";
 
-  const profile = {
-    nickname,
-    campus,
-    gender,
-    preference
-  };
+  const { data: authData, error: authError } =
+    await supabaseClient.auth.signInAnonymously();
 
-  localStorage.setItem("fatimanonProfile", JSON.stringify(profile));
+  if (authError) {
+    status.textContent = "Connection failed: " + authError.message;
+    return;
+  }
 
-  alert(
-    "Welcome to FATIMANON, " + nickname +
-    "!\n\nYour preferences:\n" +
-    campus + "\n" + preference
-  );
+  const user = authData.user;
+
+  const { error } = await supabaseClient
+    .from("profiles")
+    .upsert({
+      id: user.id,
+      nickname,
+      campus,
+      gender,
+      preference,
+      is_adult: adult
+    });
+
+  if (error) {
+    status.textContent = "Profile error: " + error.message;
+    return;
+  }
+
+  status.textContent = "Profile saved! Welcome to FATIMANON, " + nickname;
 }
