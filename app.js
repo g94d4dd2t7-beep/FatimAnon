@@ -145,6 +145,7 @@ async function findMatch() {
 // DISPLAY MESSAGES
 // ==========================================
 
+
 function addMessage(message, mine) {
   if (!message.id || displayedMessages.has(message.id)) return;
 
@@ -161,12 +162,20 @@ function addMessage(message, mine) {
   bubble.textContent = message.content;
 
   bubble.style.cssText = `
-    padding: 11px 14px;
-    margin: 8px 0;
-    border-radius: 12px;
+    display: block;
+    width: fit-content;
+    min-width: 44px;
     max-width: 80%;
-    overflow-wrap: anywhere;
-    line-height: 1.4;
+    box-sizing: border-box;
+    padding: 12px 16px;
+    margin: 8px 0;
+    border-radius: 18px;
+    white-space: pre-wrap;
+    word-break: normal;
+    overflow-wrap: break-word;
+    writing-mode: horizontal-tb;
+    font-size: 16px;
+    line-height: 1.5;
     background: ${mine ? "#d9f5df" : "#eeeeee"};
     align-self: ${mine ? "flex-end" : "flex-start"};
   `;
@@ -174,6 +183,7 @@ function addMessage(message, mine) {
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
 }
+
 
 // ==========================================
 // OPEN MATCHED CHAT
