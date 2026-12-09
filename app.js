@@ -23,7 +23,10 @@ const supabaseClient = window.supabase.createClient(
 let currentUser = null;
 let currentConversation = null;
 let partnerId = null;
+
 let chatSubscription = null;
+let conversationSubscription = null;
+
 let searching = false;
 let searchTimer = null;
 let displayedMessages = new Set();
@@ -49,14 +52,27 @@ function showChatError(message) {
 async function startChat() {
   if (searching) return;
 
-  const nickname = document.getElementById("nickname").value.trim();
-  const campus = document.getElementById("campus").value;
-  const gender = document.getElementById("gender").value;
-  const preference = document.getElementById("preference").value;
-  const adult = document.getElementById("adult").checked;
+  const nickname =
+    document.getElementById("nickname").value.trim();
+
+  const campus =
+    document.getElementById("campus").value;
+
+  const gender =
+    document.getElementById("gender").value;
+
+  const preference =
+    document.getElementById("preference").value;
+
+  const adult =
+    document.getElementById("adult").checked;
 
   if (!nickname) {
     return showStatus("Enter a nickname first.");
+  }
+
+  if (nickname.length > 12) {
+    return showStatus("Nickname must be 12 characters or fewer.");
   }
 
   if (!adult) {
@@ -76,16 +92,17 @@ async function startChat() {
 
     currentUser = authData.user;
 
-    const { error: profileError } = await supabaseClient
-      .from("profiles")
-      .upsert({
-        id: currentUser.id,
-        nickname,
-        campus,
-        gender,
-        preference,
-        is_adult: true
-      });
+    const { error: profileError } =
+      await supabaseClient
+        .from("profiles")
+        .upsert({
+          id: currentUser.id,
+          nickname,
+          campus,
+          gender,
+          preference,
+          is_adult: true
+        });
 
     if (profileError) throw profileError;
 
@@ -95,7 +112,9 @@ async function startChat() {
 
   } catch (error) {
     searching = false;
+
     if (startButton) startButton.disabled = false;
+
     showStatus("Connection error: " + error.message);
   }
 }
@@ -108,9 +127,8 @@ async function findMatch() {
   if (!searching) return;
 
   try {
-    const { data, error } = await supabaseClient.rpc(
-      "find_fatimanon_match"
-    );
+    const { data, error } =
+      await supabaseClient.rpc("find_fatimanon_match");
 
     if (error) throw error;
 
@@ -129,6 +147,7 @@ async function findMatch() {
     showStatus("No match yet. Waiting for another person...");
 
     clearTimeout(searchTimer);
+
     searchTimer = setTimeout(findMatch, 2500);
 
   } catch (error) {
@@ -145,16 +164,17 @@ async function findMatch() {
 // DISPLAY MESSAGES
 // ==========================================
 
-
 function addMessage(message, mine) {
   if (!message.id || displayedMessages.has(message.id)) return;
 
   displayedMessages.add(message.id);
 
   const area = document.getElementById("chatMessages");
+
   if (!area) return;
 
   const welcome = area.querySelector(".chat-welcome");
+
   if (welcome) welcome.remove();
 
   const bubble = document.createElement("div");
@@ -172,8 +192,9 @@ function addMessage(message, mine) {
     border-radius: 18px;
     white-space: pre-wrap;
     word-break: normal;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
     writing-mode: horizontal-tb;
+    font-family: Arial, sans-serif;
     font-size: 16px;
     line-height: 1.5;
     background: ${mine ? "#d9f5df" : "#eeeeee"};
@@ -183,7 +204,6 @@ function addMessage(message, mine) {
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
 }
-
 
 // ==========================================
 // OPEN MATCHED CHAT
@@ -197,6 +217,11 @@ async function showChat() {
     chatSubscription = null;
   }
 
+  if (conversationSubscription) {
+    await supabaseClient.removeChannel(conversationSubscription);
+    conversationSubscription = null;
+  }
+
   document.getElementById("chatScreen")?.remove();
 
   const screen = document.createElement("div");
@@ -206,10 +231,12 @@ async function showChat() {
     <header class="chat-header">
       <div class="chat-profile">
         <div class="chat-avatar">👤</div>
+
         <div>
           <div class="chat-name" id="partnerNickname">
             Anonymous
           </div>
+
           <div class="chat-online">● ONLINE</div>
         </div>
       </div>
@@ -232,7 +259,8 @@ async function showChat() {
     </main>
 
     <div class="chat-bottom">
-      <div id="chatError"
+      <div
+        id="chatError"
         style="color:#c0392b;font-size:13px;padding:5px;">
       </div>
 
@@ -242,7 +270,10 @@ async function showChat() {
           maxlength="2000"
           placeholder="Say hi!"
         >
-        <button type="button" id="sendButton">➤</button>
+
+        <button type="button" id="sendButton">
+          ➤
+        </button>
       </div>
 
       <div class="chat-footer">
@@ -253,7 +284,8 @@ async function showChat() {
 
   document.body.appendChild(screen);
 
-  // Get partner nickname
+  // GET PARTNER NICKNAME
+
   const { data: partner, error: partnerError } =
     await supabaseClient
       .from("profiles")
@@ -261,14 +293,15 @@ async function showChat() {
       .eq("id", partnerId)
       .single();
 
-  const nicknameElement =
-    document.getElementById("partnerNickname");
-
-  if (!partnerError && partner) {
-    nicknameElement.textContent = partner.nickname;
+  if (partnerError) {
+    showChatError("Nickname error: " + partnerError.message);
+  } else if (partner) {
+    document.getElementById("partnerNickname").textContent =
+      partner.nickname;
   }
 
-  // Button events
+  // BUTTON EVENTS
+
   document.getElementById("sendButton")
     .addEventListener("click", sendMessage);
 
@@ -283,9 +316,10 @@ async function showChat() {
       if (event.key === "Enter") sendMessage();
     });
 
-  // Real-time message subscription
+  // REAL-TIME MESSAGES
+
   chatSubscription = supabaseClient
-    .channel("chat-" + currentConversation)
+    .channel("messages-" + currentConversation)
     .on(
       "postgres_changes",
       {
@@ -303,7 +337,45 @@ async function showChat() {
     )
     .subscribe();
 
-  // Load existing messages
+  // LISTEN FOR PARTNER ENDING OR SKIPPING
+
+  conversationSubscription = supabaseClient
+    .channel("conversation-" + currentConversation)
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "conversations",
+        filter: "id=eq." + currentConversation
+      },
+      async payload => {
+        if (
+          payload.new.status !== "active" &&
+          payload.new.ended_by !== currentUser.id &&
+          currentConversation === payload.new.id
+        ) {
+          const reason = payload.new.status;
+
+          searching = false;
+          clearTimeout(searchTimer);
+
+          await leaveCurrentChat();
+
+          showStatus(
+            reason === "skipped"
+              ? "Your partner skipped to another match."
+              : "Your partner ended the chat."
+          );
+
+          if (startButton) startButton.disabled = false;
+        }
+      }
+    )
+    .subscribe();
+
+  // LOAD PREVIOUS MESSAGES
+
   const { data, error } = await supabaseClient
     .from("messages")
     .select("id,sender_id,content,created_at")
@@ -362,6 +434,29 @@ async function sendMessage() {
 }
 
 // ==========================================
+// FINISH SHARED CONVERSATION
+// ==========================================
+
+async function finishConversation(reason) {
+  if (!currentConversation) return false;
+
+  const { error } = await supabaseClient.rpc(
+    "finish_fatimanon_conversation",
+    {
+      p_conversation_id: currentConversation,
+      p_reason: reason
+    }
+  );
+
+  if (error) {
+    showChatError("Could not end chat: " + error.message);
+    return false;
+  }
+
+  return true;
+}
+
+// ==========================================
 // LEAVE CURRENT CHAT
 // ==========================================
 
@@ -369,6 +464,11 @@ async function leaveCurrentChat() {
   if (chatSubscription) {
     await supabaseClient.removeChannel(chatSubscription);
     chatSubscription = null;
+  }
+
+  if (conversationSubscription) {
+    await supabaseClient.removeChannel(conversationSubscription);
+    conversationSubscription = null;
   }
 
   if (currentUser) {
@@ -393,8 +493,21 @@ async function leaveCurrentChat() {
 async function nextChat() {
   if (!currentConversation || searching) return;
 
-  searching = false;
+  const nextButton = document.getElementById("nextButton");
+  const endButton = document.getElementById("endButton");
+
+  if (nextButton) nextButton.disabled = true;
+  if (endButton) endButton.disabled = true;
+
   clearTimeout(searchTimer);
+
+  const success = await finishConversation("skipped");
+
+  if (!success) {
+    if (nextButton) nextButton.disabled = false;
+    if (endButton) endButton.disabled = false;
+    return;
+  }
 
   await leaveCurrentChat();
 
@@ -409,9 +522,24 @@ async function nextChat() {
 // ==========================================
 
 async function endChat() {
-  searching = false;
+  if (!currentConversation) return;
 
+  const nextButton = document.getElementById("nextButton");
+  const endButton = document.getElementById("endButton");
+
+  if (nextButton) nextButton.disabled = true;
+  if (endButton) endButton.disabled = true;
+
+  searching = false;
   clearTimeout(searchTimer);
+
+  const success = await finishConversation("ended");
+
+  if (!success) {
+    if (nextButton) nextButton.disabled = false;
+    if (endButton) endButton.disabled = false;
+    return;
+  }
 
   await leaveCurrentChat();
 
@@ -423,7 +551,7 @@ async function endChat() {
 }
 
 // ==========================================
-// CLEANUP
+// PAGE CLEANUP
 // ==========================================
 
 window.addEventListener("pagehide", () => {
