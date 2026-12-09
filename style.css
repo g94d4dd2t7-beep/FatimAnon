@@ -267,3 +267,96 @@ button:active {
     height: 37px;
   }
 }
+
+/* FATIMANON CHAT LAYOUT FIX */
+
+#chatScreen {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#chatScreen .chat-header {
+  width: 100%;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+#chatScreen .chat-conversation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0 !important;
+  padding: 18px !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#chatScreen #chatMessages > div:not(.chat-welcome) {
+  display: block;
+  width: fit-content !important;
+  min-width: 44px;
+  max-width: 80% !important;
+  flex: 0 0 auto;
+  padding: 12px 16px;
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  writing-mode: horizontal-tb;
+  line-height: 1.5;
+  font-size: 16px;
+}
+
+#chatScreen .chat-bottom {
+  width: 100%;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+#chatScreen .chat-input-area {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+#chatScreen .chat-input-area input {
+  width: 0 !important;
+  min-width: 0 !important;
+  flex: 1 1 auto;
+  margin: 0 !important;
+  padding: 10px 0;
+  border: none;
+  border-radius: 0;
+}
+
+#chatScreen button {
+  margin-top: 0 !important;
+  flex-shrink: 0;
+}
+
+#chatScreen .chat-actions button {
+  width: 43px;
+  height: 43px;
+  padding: 0;
+}
+
+#chatScreen .chat-input-area button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+
+#chatScreen .chat-welcome {
+  max-width: 100%;
+}
