@@ -1,5 +1,9 @@
+// ==========================================
+// FATIMANON - SUPABASE CONNECTION
+// ==========================================
+
 const SUPABASE_URL = "https://qdpftsanpgcelzmgmjad.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFkcGZ0c2FucGdjZWx6bWdtamFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjE0MjEsImV4cCI6MjExMjM5NzQyMX0.HEf7k_KoIXHoaoYgs-uqUMu-6ZIAI_5klsy-Eolbxck";
+const SUPABASE_KEY = "sb_publishable_oCceHbfXjMc1kGKsdRAOoA_l4hM-q2o";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
@@ -11,6 +15,10 @@ const supabaseClient = window.supabase.createClient(
     }
   }
 );
+
+// ==========================================
+// APP VARIABLES
+// ==========================================
 
 let currentUser = null;
 let currentConversation = null;
@@ -30,9 +38,13 @@ function showStatus(message) {
 }
 
 function showChatError(message) {
-  const errorBox = document.getElementById("chatError");
-  if (errorBox) errorBox.textContent = message;
+  const box = document.getElementById("chatError");
+  if (box) box.textContent = message;
 }
+
+// ==========================================
+// START CHAT
+// ==========================================
 
 async function startChat() {
   if (searching) return;
@@ -43,82 +55,109 @@ async function startChat() {
   const preference = document.getElementById("preference").value;
   const adult = document.getElementById("adult").checked;
 
-  if (!nickname) return showStatus("Enter a nickname first.");
-  if (!adult) return showStatus("You must confirm that you are 18 or older.");
+  if (!nickname) {
+    return showStatus("Enter a nickname first.");
+  }
+
+  if (!adult) {
+    return showStatus("You must confirm that you are 18 or older.");
+  }
 
   if (startButton) startButton.disabled = true;
+
   searching = true;
   showStatus("Connecting to FATIMANON...");
 
-  const { data: authData, error: authError } =
-    await supabaseClient.auth.signInAnonymously();
+  try {
+    const { data: authData, error: authError } =
+      await supabaseClient.auth.signInAnonymously();
 
-  if (authError) {
+    if (authError) throw authError;
+
+    currentUser = authData.user;
+
+    const { error: profileError } = await supabaseClient
+      .from("profiles")
+      .upsert({
+        id: currentUser.id,
+        nickname,
+        campus,
+        gender,
+        preference,
+        is_adult: true
+      });
+
+    if (profileError) throw profileError;
+
+    showStatus("Looking for someone...");
+
+    await findMatch();
+
+  } catch (error) {
     searching = false;
     if (startButton) startButton.disabled = false;
-    return showStatus("Connection error: " + authError.message);
+    showStatus("Connection error: " + error.message);
   }
-
-  currentUser = authData.user;
-
-  const { error: profileError } = await supabaseClient
-    .from("profiles")
-    .upsert({
-      id: currentUser.id,
-      nickname,
-      campus,
-      gender,
-      preference,
-      is_adult: true
-    });
-
-  if (profileError) {
-    searching = false;
-    if (startButton) startButton.disabled = false;
-    return showStatus("Profile error: " + profileError.message);
-  }
-
-  showStatus("Looking for someone...");
-  await findMatch();
 }
+
+// ==========================================
+// RANDOM MATCHMAKING
+// ==========================================
 
 async function findMatch() {
   if (!searching) return;
 
-  const { data, error } = await supabaseClient.rpc(
-    "find_fatimanon_match"
-  );
+  try {
+    const { data, error } = await supabaseClient.rpc(
+      "find_fatimanon_match"
+    );
 
-  if (error) {
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      searching = false;
+
+      currentConversation = data[0].conversation_id;
+      partnerId = data[0].partner_id;
+
+      if (startButton) startButton.disabled = false;
+
+      await showChat();
+      return;
+    }
+
+    showStatus("No match yet. Waiting for another person...");
+
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(findMatch, 2500);
+
+  } catch (error) {
     searching = false;
-    if (startButton) startButton.disabled = false;
-    return showStatus("Matching error: " + error.message);
-  }
-
-  if (data && data.length > 0) {
-    searching = false;
-
-    currentConversation = data[0].conversation_id;
-    partnerId = data[0].partner_id;
+    clearTimeout(searchTimer);
 
     if (startButton) startButton.disabled = false;
 
-    await showChat();
-    return;
+    showStatus("Matching error: " + error.message);
   }
-
-  showStatus("No match yet. Waiting for another person...");
-  searchTimer = setTimeout(findMatch, 2500);
 }
 
+// ==========================================
+// DISPLAY MESSAGES
+// ==========================================
+
 function addMessage(message, mine) {
-  if (displayedMessages.has(message.id)) return;
+  if (!message.id || displayedMessages.has(message.id)) return;
+
   displayedMessages.add(message.id);
 
   const area = document.getElementById("chatMessages");
   if (!area) return;
 
+  const welcome = area.querySelector(".chat-welcome");
+  if (welcome) welcome.remove();
+
   const bubble = document.createElement("div");
+
   bubble.textContent = message.content;
 
   bubble.style.cssText = `
@@ -127,6 +166,7 @@ function addMessage(message, mine) {
     border-radius: 12px;
     max-width: 80%;
     overflow-wrap: anywhere;
+    line-height: 1.4;
     background: ${mine ? "#d9f5df" : "#eeeeee"};
     align-self: ${mine ? "flex-end" : "flex-start"};
   `;
@@ -134,6 +174,10 @@ function addMessage(message, mine) {
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
 }
+
+// ==========================================
+// OPEN MATCHED CHAT
+// ==========================================
 
 async function showChat() {
   displayedMessages.clear();
@@ -143,12 +187,7 @@ async function showChat() {
     chatSubscription = null;
   }
 
-  const { data: partner, error: partnerError } =
-    await supabaseClient
-      .from("profiles")
-      .select("nickname")
-      .eq("id", partnerId)
-      .single();
+  document.getElementById("chatScreen")?.remove();
 
   const screen = document.createElement("div");
   screen.id = "chatScreen";
@@ -166,8 +205,8 @@ async function showChat() {
       </div>
 
       <div class="chat-actions">
-        <button id="nextButton">↗</button>
-        <button id="endButton">✕</button>
+        <button type="button" id="nextButton">↗</button>
+        <button type="button" id="endButton">✕</button>
       </div>
     </header>
 
@@ -184,7 +223,7 @@ async function showChat() {
 
     <div class="chat-bottom">
       <div id="chatError"
-           style="color:#c0392b;font-size:13px;padding:4px;">
+        style="color:#c0392b;font-size:13px;padding:5px;">
       </div>
 
       <div class="chat-input-area">
@@ -193,7 +232,7 @@ async function showChat() {
           maxlength="2000"
           placeholder="Say hi!"
         >
-        <button id="sendButton">➤</button>
+        <button type="button" id="sendButton">➤</button>
       </div>
 
       <div class="chat-footer">
@@ -204,31 +243,37 @@ async function showChat() {
 
   document.body.appendChild(screen);
 
+  // Get partner nickname
+  const { data: partner, error: partnerError } =
+    await supabaseClient
+      .from("profiles")
+      .select("nickname")
+      .eq("id", partnerId)
+      .single();
+
   const nicknameElement =
     document.getElementById("partnerNickname");
 
-  if (!partnerError && partner?.nickname) {
+  if (!partnerError && partner) {
     nicknameElement.textContent = partner.nickname;
-  } else {
-    nicknameElement.textContent = "Anonymous";
   }
 
-  document.getElementById("sendButton").onclick = sendMessage;
+  // Button events
+  document.getElementById("sendButton")
+    .addEventListener("click", sendMessage);
 
-  document.getElementById("messageInput").onkeydown = event => {
-    if (event.key === "Enter") sendMessage();
-  };
+  document.getElementById("nextButton")
+    .addEventListener("click", nextChat);
 
-  document.getElementById("nextButton").addEventListener("click", (event) => {
-  event.preventDefault();
-  nextChat();
-});
+  document.getElementById("endButton")
+    .addEventListener("click", endChat);
 
-document.getElementById("endButton").addEventListener("click", (event) => {
-  event.preventDefault();
-  endChat();
-});
+  document.getElementById("messageInput")
+    .addEventListener("keydown", event => {
+      if (event.key === "Enter") sendMessage();
+    });
 
+  // Real-time message subscription
   chatSubscription = supabaseClient
     .channel("chat-" + currentConversation)
     .on(
@@ -248,6 +293,7 @@ document.getElementById("endButton").addEventListener("click", (event) => {
     )
     .subscribe();
 
+  // Load existing messages
   const { data, error } = await supabaseClient
     .from("messages")
     .select("id,sender_id,content,created_at")
@@ -255,7 +301,7 @@ document.getElementById("endButton").addEventListener("click", (event) => {
     .order("created_at");
 
   if (error) {
-    showChatError("Could not load messages: " + error.message);
+    showChatError("Message loading error: " + error.message);
     return;
   }
 
@@ -266,6 +312,10 @@ document.getElementById("endButton").addEventListener("click", (event) => {
     );
   });
 }
+
+// ==========================================
+// SEND MESSAGE
+// ==========================================
 
 async function sendMessage() {
   const input = document.getElementById("messageInput");
@@ -280,24 +330,30 @@ async function sendMessage() {
   button.disabled = true;
   showChatError("");
 
-  const { error } = await supabaseClient
-    .from("messages")
-    .insert({
-      conversation_id: currentConversation,
-      sender_id: currentUser.id,
-      content: content
-    });
+  try {
+    const { error } = await supabaseClient
+      .from("messages")
+      .insert({
+        conversation_id: currentConversation,
+        sender_id: currentUser.id,
+        content
+      });
 
-  button.disabled = false;
+    if (error) throw error;
 
-  if (error) {
+    input.value = "";
+    input.focus();
+
+  } catch (error) {
     showChatError("Message failed: " + error.message);
-    return;
   }
 
-  input.value = "";
-  input.focus();
+  button.disabled = false;
 }
+
+// ==========================================
+// LEAVE CURRENT CHAT
+// ==========================================
 
 async function leaveCurrentChat() {
   if (chatSubscription) {
@@ -314,13 +370,18 @@ async function leaveCurrentChat() {
 
   currentConversation = null;
   partnerId = null;
+
   displayedMessages.clear();
 
   document.getElementById("chatScreen")?.remove();
 }
 
+// ==========================================
+// NEXT PARTNER
+// ==========================================
+
 async function nextChat() {
-  if (searching) return;
+  if (!currentConversation || searching) return;
 
   searching = false;
   clearTimeout(searchTimer);
@@ -333,16 +394,27 @@ async function nextChat() {
   await findMatch();
 }
 
+// ==========================================
+// END CHAT
+// ==========================================
+
 async function endChat() {
   searching = false;
+
   clearTimeout(searchTimer);
 
   await leaveCurrentChat();
 
   if (startButton) startButton.disabled = false;
 
-  showStatus("Chat ended. You can start again whenever you're ready.");
+  showStatus(
+    "Chat ended. You can start again whenever you're ready."
+  );
 }
+
+// ==========================================
+// CLEANUP
+// ==========================================
 
 window.addEventListener("pagehide", () => {
   clearTimeout(searchTimer);
