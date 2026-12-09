@@ -119,51 +119,72 @@ function addMessage(message, mine) {
   area.scrollTop = area.scrollHeight;
 }
 
+
 async function showChat() {
-  showStatus("You've been matched! Say hello.");
+  showStatus("You've been matched!");
 
-  const main = document.querySelector("main");
-  const oldPanel = document.getElementById("chatPanel");
-  if (oldPanel) oldPanel.remove();
+  document.getElementById("chatScreen")?.remove();
 
-  const panel = document.createElement("section");
-  panel.id = "chatPanel";
-  panel.style.cssText = `
-    margin-top: 20px;
-    padding: 15px;
-    border: 1px solid #ddd;
-    border-radius: 14px;
-    background: white;
+  const screen = document.createElement("div");
+  screen.id = "chatScreen";
+
+  screen.innerHTML = `
+    <header class="chat-header">
+      <div class="chat-profile">
+        <div class="chat-avatar">👤</div>
+        <div>
+          <div class="chat-name">FATIMANON USER</div>
+          <div class="chat-online">● ONLINE</div>
+        </div>
+      </div>
+
+      <div class="chat-actions">
+        <button id="nextButton" title="Next">↗</button>
+        <button id="endButton" title="End">✕</button>
+      </div>
+    </header>
+
+    <div class="chat-notice">
+      <span>🔒</span>
+      You are now connected anonymously.
+    </div>
+
+    <main class="chat-conversation" id="chatMessages">
+      <div class="chat-welcome">
+        You've been connected with a stranger.
+        <br>Say hello!
+      </div>
+    </main>
+
+    <div class="chat-bottom">
+      <div class="chat-suggestions">
+        <span>🎲 Icebreaker</span>
+        <span>What's something you love?</span>
+      </div>
+
+      <div class="chat-input-area">
+        <input
+          id="messageInput"
+          maxlength="2000"
+          placeholder="Say hi!"
+        >
+        <button id="sendButton">➤</button>
+      </div>
+
+      <div class="chat-footer">
+        Anonymous chat · FATIMANON
+      </div>
+    </div>
   `;
 
-  panel.innerHTML = `
-    <h2>You're connected!</h2>
-    <div id="chatMessages" style="
-      display:flex;
-      flex-direction:column;
-      height:280px;
-      overflow-y:auto;
-      padding:10px;
-      background:#f7f7f7;
-      border-radius:10px;
-    "></div>
-    <div style="display:flex;gap:8px;margin-top:10px;">
-      <input id="messageInput" maxlength="2000"
-        placeholder="Type a message..." style="flex:1;min-width:0;">
-      <button id="sendButton">Send</button>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button id="nextButton">NEXT</button>
-      <button id="endButton">END CHAT</button>
-    </div>
-  `;
-
-  main.appendChild(panel);
+  document.body.appendChild(screen);
 
   document.getElementById("sendButton").onclick = sendMessage;
+
   document.getElementById("messageInput").onkeydown = event => {
     if (event.key === "Enter") sendMessage();
   };
+
   document.getElementById("nextButton").onclick = nextChat;
   document.getElementById("endButton").onclick = endChat;
 
@@ -205,68 +226,3 @@ async function showChat() {
     addMessage(message, message.sender_id === currentUser.id);
   });
 }
-
-async function sendMessage() {
-  const input = document.getElementById("messageInput");
-  const content = input.value.trim();
-
-  if (!content || !currentConversation || !currentUser) return;
-
-  document.getElementById("sendButton").disabled = true;
-
-  const { error } = await supabaseClient
-    .from("messages")
-    .insert({
-      conversation_id: currentConversation,
-      sender_id: currentUser.id,
-      content
-    });
-
-  document.getElementById("sendButton").disabled = false;
-
-  if (error) {
-    showStatus("Message error: " + error.message);
-    return;
-  }
-
-  input.value = "";
-}
-
-async function leaveCurrentChat() {
-  if (chatSubscription) {
-    await supabaseClient.removeChannel(chatSubscription);
-    chatSubscription = null;
-  }
-
-  if (currentUser) {
-    await supabaseClient
-      .from("match_queue")
-      .delete()
-      .eq("user_id", currentUser.id);
-  }
-
-  currentConversation = null;
-
-  const panel = document.getElementById("chatPanel");
-  if (panel) panel.remove();
-}
-
-async function nextChat() {
-  await leaveCurrentChat();
-  searching = true;
-  showStatus("Finding your next match...");
-  await findMatch();
-}
-
-async function endChat() {
-  searching = false;
-  clearTimeout(searchTimer);
-  await leaveCurrentChat();
-
-  if (startButton) startButton.disabled = false;
-  showStatus("Chat ended. You can start again whenever you're ready.");
-}
-
-window.addEventListener("pagehide", () => {
-  clearTimeout(searchTimer);
-});
