@@ -219,8 +219,15 @@ async function showChat() {
     if (event.key === "Enter") sendMessage();
   };
 
-  document.getElementById("nextButton").onclick = nextChat;
-  document.getElementById("endButton").onclick = endChat;
+  document.getElementById("nextButton").addEventListener("click", (event) => {
+  event.preventDefault();
+  nextChat();
+});
+
+document.getElementById("endButton").addEventListener("click", (event) => {
+  event.preventDefault();
+  endChat();
+});
 
   chatSubscription = supabaseClient
     .channel("chat-" + currentConversation)
@@ -315,7 +322,9 @@ async function leaveCurrentChat() {
 async function nextChat() {
   if (searching) return;
 
+  searching = false;
   clearTimeout(searchTimer);
+
   await leaveCurrentChat();
 
   searching = true;
