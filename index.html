@@ -5,45 +5,385 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FATIMANON</title>
   <link rel="stylesheet" href="style.css?v=5">
+
+  <style>
+    #freedomWall {
+      display: none;
+      max-width: 600px;
+      margin: 25px auto;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+    }
+
+    .fw-button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #246b45;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .fw-input, .fw-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px;
+      margin: 8px 0 15px;
+      border: 1px solid #ccc;
+      border-radius: 9px;
+      font: inherit;
+    }
+
+    .fw-textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    .fw-post {
+      background: #f1f7f2;
+      padding: 17px;
+      margin: 14px 0;
+      border-radius: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .fw-post-name {
+      font-weight: bold;
+      color: #246b45;
+      margin-bottom: 10px;
+    }
+
+    .fw-post-date {
+      font-size: 12px;
+      color: #777;
+      margin-top: 12px;
+    }
+
+    .fw-search-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .fw-search-row input {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .fw-search-row button {
+      width: auto;
+      margin: 8px 0 15px;
+      padding: 12px;
+    }
+
+    .fw-back {
+      background: #555;
+    }
+
+    .fw-choice {
+      display: block;
+      margin: 10px 0;
+    }
+
+    #fwMessage {
+      font-size: 14px;
+      margin: 10px 0;
+    }
+  </style>
 </head>
+
 <body>
-  <header>
-    <h1>FATIMANON</h1>
-    <p>Meet. Chat. Connect.</p>
-  </header>
-  <main>
-    <h2>Find your people.</h2>
-    <label>Nickname</label>
-    <input id="nickname" maxlength="12" placeholder="Choose a nickname">
-    <label>Campus</label>
-    <select id="campus">
-      <option>Main Chat — All Campuses</option>
-      <option>Valenzuela</option>
-      <option>Quezon City</option>
-      <option>Antipolo</option>
-      <option>Pampanga</option>
-      <option>Nueva Ecija</option>
-      <option>Laguna</option>
-    </select>
-    <label>Gender</label>
-    <select id="gender">
-      <option>Female</option>
-      <option>Male</option>
-    </select>
-    <label>Chat preference</label>
-    <select id="preference">
-      <option>#FRIENDS</option>
-      <option>#WLW</option>
-      <option>#MLM</option>
-      <option>#WLM</option>
-    </select>
-    <label>
-      <input type="checkbox" id="adult">
-      I confirm that I am 18 or older.
+
+  <div id="homeScreen">
+    <header>
+      <h1>FATIMANON</h1>
+      <p>Meet. Chat. Connect.</p>
+    </header>
+
+    <main>
+      <h2>Find your people.</h2>
+
+      <label>Nickname</label>
+      <input id="nickname" maxlength="12" placeholder="Choose a nickname">
+
+      <label>Campus</label>
+      <select id="campus">
+        <option>Main Chat — All Campuses</option>
+        <option>Valenzuela</option>
+        <option>Quezon City</option>
+        <option>Antipolo</option>
+        <option>Pampanga</option>
+        <option>Nueva Ecija</option>
+        <option>Laguna</option>
+      </select>
+
+      <label>Gender</label>
+      <select id="gender">
+        <option>Female</option>
+        <option>Male</option>
+      </select>
+
+      <label>Chat preference</label>
+      <select id="preference">
+        <option>#FRIENDS</option>
+        <option>#WLW</option>
+        <option>#MLM</option>
+        <option>#WLM</option>
+      </select>
+
+      <label>
+        <input type="checkbox" id="adult">
+        I confirm that I am 18 or older.
+      </label>
+
+      <button onclick="startChat()">START CHATTING</button>
+      <p id="status"></p>
+
+      <button class="fw-button" onclick="openFreedomWall()">
+        FREEDOM WALL
+      </button>
+    </main>
+  </div>
+
+  <!-- FREEDOM WALL -->
+
+  <section id="freedomWall">
+
+    <h1 style="color:#246b45;">FREEDOM WALL</h1>
+
+    <p>Share your thoughts. Let your voice be heard.</p>
+
+    <button class="fw-button fw-back" onclick="closeFreedomWall()">
+      ← BACK TO HOME
+    </button>
+
+    <hr>
+
+    <h2>Create a post</h2>
+
+    <label class="fw-choice">
+      <input type="radio" name="fwIdentity" value="anonymous" checked>
+      Post anonymously
     </label>
-    <button onclick="startChat()">START CHATTING</button>
-    <p id="status"></p>
-  </main>
+
+    <label class="fw-choice">
+      <input type="radio" name="fwIdentity" value="nickname">
+      Post with nickname
+    </label>
+
+    <input
+      id="fwNickname"
+      class="fw-input"
+      maxlength="20"
+      placeholder="Enter your nickname"
+      style="display:none;"
+    >
+
+    <textarea
+      id="fwContent"
+      class="fw-textarea"
+      maxlength="2000"
+      placeholder="Write what's on your mind..."
+    ></textarea>
+
+    <button class="fw-button" id="fwPostButton" onclick="submitFreedomPost()">
+      POST TO FREEDOM WALL
+    </button>
+
+    <p id="fwMessage"></p>
+
+    <hr>
+
+    <h2>Community posts</h2>
+
+    <div class="fw-search-row">
+      <input
+        id="fwSearch"
+        class="fw-input"
+        placeholder="Search posts by keyword..."
+      >
+
+      <button class="fw-button" onclick="searchFreedomPosts()">
+        SEARCH
+      </button>
+    </div>
+
+    <button class="fw-button fw-back" onclick="loadFreedomPosts()">
+      SHOW ALL POSTS
+    </button>
+
+    <div id="fwPosts">
+      Loading posts...
+    </div>
+
+  </section>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=15"></script>
-</html
+
+  <script>
+    // OPEN AND CLOSE FREEDOM WALL
+
+    function openFreedomWall() {
+      document.getElementById("homeScreen").style.display = "none";
+      document.getElementById("freedomWall").style.display = "block";
+
+      loadFreedomPosts();
+    }
+
+    function closeFreedomWall() {
+      document.getElementById("freedomWall").style.display = "none";
+      document.getElementById("homeScreen").style.display = "block";
+    }
+
+    // NICKNAME OPTION
+
+    document.querySelectorAll('input[name="fwIdentity"]')
+      .forEach(option => {
+        option.addEventListener("change", () => {
+          const nickname = document.getElementById("fwNickname");
+
+          nickname.style.display =
+            document.querySelector('input[name="fwIdentity"]:checked').value === "nickname"
+              ? "block"
+              : "none";
+        });
+      });
+
+    // SUBMIT POST
+
+    async function submitFreedomPost() {
+      const content = document.getElementById("fwContent").value.trim();
+      const identity = document.querySelector('input[name="fwIdentity"]:checked').value;
+      const nicknameInput = document.getElementById("fwNickname");
+      const button = document.getElementById("fwPostButton");
+      const message = document.getElementById("fwMessage");
+
+      const nickname = identity === "nickname"
+        ? nicknameInput.value.trim()
+        : null;
+
+      if (!content) {
+        message.textContent = "Please write something first.";
+        return;
+      }
+
+      if (identity === "nickname" && !nickname) {
+        message.textContent = "Please enter your nickname.";
+        return;
+      }
+
+      if (content.length > 2000) {
+        message.textContent = "Your post is too long.";
+        return;
+      }
+
+      button.disabled = true;
+      message.textContent = "Publishing your post...";
+
+      try {
+        const { error } = await supabaseClient
+          .from("freedom_wall")
+          .insert({
+            nickname: nickname,
+            is_anonymous: identity === "anonymous",
+            content: content
+          });
+
+        if (error) throw error;
+
+        document.getElementById("fwContent").value = "";
+        nicknameInput.value = "";
+
+        message.textContent = "Your post has been published!";
+
+        await loadFreedomPosts();
+
+      } catch (error) {
+        message.textContent = "Could not publish: " + error.message;
+      }
+
+      button.disabled = false;
+    }
+
+    // LOAD POSTS
+
+    async function loadFreedomPosts(keyword = "") {
+      const container = document.getElementById("fwPosts");
+
+      container.textContent = "Loading posts...";
+
+      try {
+        let query = supabaseClient
+          .from("freedom_wall")
+          .select("id,nickname,is_anonymous,content,created_at")
+          .order("created_at", { ascending: false });
+
+        if (keyword) {
+          query = query.ilike("content", "%" + keyword + "%");
+        }
+
+        const { data, error } = await query;
+
+        if (error) throw error;
+
+        container.innerHTML = "";
+
+        if (!data || data.length === 0) {
+          container.textContent = "No posts found.";
+          return;
+        }
+
+        data.forEach(post => {
+          const card = document.createElement("article");
+          card.className = "fw-post";
+
+          const name = document.createElement("div");
+          name.className = "fw-post-name";
+          name.textContent = post.is_anonymous
+            ? "Anonymous"
+            : post.nickname;
+
+          const content = document.createElement("p");
+          content.textContent = post.content;
+
+          const date = document.createElement("div");
+          date.className = "fw-post-date";
+          date.textContent = new Date(post.created_at).toLocaleString();
+
+          card.appendChild(name);
+          card.appendChild(content);
+          card.appendChild(date);
+
+          container.appendChild(card);
+        });
+
+      } catch (error) {
+        container.textContent = "Could not load posts: " + error.message;
+      }
+    }
+
+    // SEARCH POSTS
+
+    function searchFreedomPosts() {
+      const keyword = document.getElementById("fwSearch").value.trim();
+
+      if (!keyword) {
+        loadFreedomPosts();
+        return;
+      }
+
+      loadFreedomPosts(keyword);
+    }
+
+    document.getElementById("fwSearch")
+      .addEventListener("keydown", event => {
+        if (event.key === "Enter") searchFreedomPosts();
+      });
+  </script>
+
+</body>
+</html>
